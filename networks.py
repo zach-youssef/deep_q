@@ -1,0 +1,78 @@
+import torch
+import torch.nn as nn
+
+def rectify(x):
+    return torch.clamp(x, min=0, max=None)
+
+# Represents the shared CNN architecture used by both structures
+class QConvolutionStack(nn.Module):
+    def __init__(self):
+        super(QConvolutionStack, self).__init__()
+        # TODO: "4" here comes from hyperparam, link to a common config
+        self.conv1 = nn.Conv2d(4, 32, 8, 4)
+        self.conv2 = nn.Conv2d(32, 64, 4, 2)
+        self.conv3 = nn.Conv2d(64, 64, 3, 1)
+
+    # Returns the number of values in the network output
+    def output_size(self):
+        return 64 * 7 * 7
+
+    def forward(self, x):
+        x = rectify(self.conv1(x))
+        x = rectify(self.conv2(x))
+        x = rectify(self.conv3(x))
+        return x
+
+# Represents the baseline / single stream Q function neural network
+class QNetwork(nn.Module):
+    def __init__(self, action_count):
+        super(QNetwork, self).__init__()
+
+        self.conv = QConvolutionStack()
+        self.fc1 = nn.Linear(self.conv.output_size() ,512)
+        self.fc2 = nn.Linear(512, action_count)
+
+    def forward(self, x):
+        # Apply convolution stack
+        x = self.conv(x)
+
+        # Flatten data
+        x = x.view(-1, self.conv.output_size())
+
+        # Apply fully connected layers
+        x = rectify(self.fc1(x))
+        x = rectify(self.fc2(x))
+
+        return x
+
+# Represents the dueling architecture Q network
+class QDuelingNetwork(nn.Module):
+    def __init__(self, action_count):
+        super(QDuelingNetwork, self).__init__()
+        self.a_recip = 1.0 / action_count
+        
+        self.conv = QConvolutionStack()
+        self.fc1_a = nn.Linear(self.conv.output_size() ,512)
+        self.fc2_a = nn.Linear(512, action_count)
+        self.fc1_v = nn.Linear(self.conv.output_size() ,512)
+        self.fc2_v = nn.Linear(512, 1)
+
+    def forward(self, x):
+        # Apply convolution stack
+        x = self.conv(x)
+
+        # Flatten data
+        x = x.view(-1, self.conv.output_size())
+
+        # Apply advantage branch of network
+        a = rectify(self.fc1_a(x))
+        a = rectify(self.fc2_a(a))
+
+        # Apply value branch of network
+        v = rectify(self.fc1_a(x))
+        v = rectify(self.fc2_a(v))
+
+        # Combine dueling branch results
+        q = v + (a - (self.a_recip * torch.sum(a)))
+
+        return q
