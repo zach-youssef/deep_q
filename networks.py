@@ -69,10 +69,10 @@ class QDuelingNetwork(nn.Module):
         a = rectify(self.fc2_a(a))
 
         # Apply value branch of network
-        v = rectify(self.fc1_a(x))
-        v = rectify(self.fc2_a(v))
+        v = rectify(self.fc1_v(x))
+        v = rectify(self.fc2_v(v))
 
         # Combine dueling branch results
         q = v + (a - (self.a_recip * torch.sum(a)))
 
-        return q
+        return rectify(q)
