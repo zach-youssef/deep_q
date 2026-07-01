@@ -2,7 +2,8 @@ import torch
 import torch.nn as nn
 
 def rectify(x):
-    return torch.clamp(x, min=0, max=None)
+    x = torch.clamp(x, min=0, max=None)
+    return x
 
 # Represents the shared CNN architecture used by both structures
 class QConvolutionStack(nn.Module):
@@ -74,5 +75,6 @@ class QDuelingNetwork(nn.Module):
 
         # Combine dueling branch results
         q = v + (a - (self.a_recip * torch.sum(a)))
+        q = rectify(q)
 
-        return rectify(q)
+        return q
