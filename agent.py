@@ -5,7 +5,10 @@ from copy import deepcopy
 from networks import *
 from collections import deque
 from random import sample
+from replay import *
 
+# Base/abstract agent for playing atari games using various
+# deep q based reinforcement learning techniques
 # This assumes use of gym vector environments
 class AtariAgent:
     def __init__(self, action_count, epsilon = 0.1, gamma = 0.99, target_update_freq=1e3):
@@ -82,6 +85,9 @@ class AtariAgent:
         if self.steps_since_target_update >= self.target_update_freq:
             self.sync_target()
             self.steps_since_target_update = 0
+    
+    def label(self):
+        return ""
 
 # Agent following original Deep-Q implementation
 class DQNAgent(AtariAgent):
@@ -92,9 +98,7 @@ class DQNAgent(AtariAgent):
         self.target_network = deepcopy(self.action_network)
         self.init_optim()
 
-        # TODO have this passed from a config
-        # TODO - verify perf
-        self.experiences = deque(maxlen=int(1e6))
+        self.replay = ExperienceReplay()
 
     def q_network(self):
         return self.action_network
@@ -104,20 +108,56 @@ class DQNAgent(AtariAgent):
 
     def add_sample(self, sample):
         # Adds the given sample to replay memory
-        self.experiences.append(sample)
+        self.replay.add_sample(sample)
 
     def sample_replay(self, minibatch_size=32):
         # Returns a minibatch of samples from replay memory
-        if minibatch_size > len(self.experiences):
-            return []
-        else:
-            return sample(self.experiences, minibatch_size)
+        return self.replay.sample_replay(minibatch_size=minibatch_size)
 
     def target_val(self, s_prime):
         # Returns the target value used in the update step
         return torch.argmax(self.target_network(s_prime))
 
+    def label(self):
+        return "DQN"
+
 # Agent following the original Double_DQN inplementation
 class DDQNAgent(DQNAgent):
     def target_val(self, s_prime):
-        return self.target_network(s_prime)[torch.argmax(self.action_network(s_prime))]
+        return self.target_network(s_prime)[0,torch.argmax(self.action_network(s_prime))]
+
+    def label(self):
+        return "DDQN"
+
+# Agent using the dueling network architecture (regular experience replay)
+class DuelingAgent(DDQNAgent):
+    def __init__(self, action_count, epsilon = 0.1, gamma = 0.99, target_update_freq=1e3):
+        super(DDQNAgent, self).__init__(action_count, epsilon=epsilon, gamma=gamma, target_update_freq=target_update_freq)
+
+        self.action_network = QDuelingNetwork(action_count)
+        self.target_network = deepcopy(self.action_network)
+        self.init_optim()
+
+    def label(self):
+        return "Dueling DDQN"
+
+# Agent that uses prioritized replay with DDQN
+class PriorityDDQNAgent(DDQNAgent):
+    def __init__(self, action_count, epsilon = 0.1, gamma = 0.99, target_update_freq=1e3):
+        super(DDQNAgent, self).__init__(action_count, epsilon=epsilon, gamma=gamma, target_update_freq=target_update_freq)
+
+        self.replay = PrioritizedReplay()
+
+    def label(self):
+        return "Priority DDQN"
+
+
+# Agent that uses both the Dueling Architecture and prioritized replay
+class PriorityDuelingAgent(DuelingAgent):
+    def __init__(self, action_count, epsilon = 0.1, gamma = 0.99, target_update_freq=1e3):
+        super(PriorityDuelingAgent, self).__init__(action_count, epsilon=epsilon, gamma=gamma, target_update_freq=target_update_freq)
+
+        self.replay = PrioritizedReplay()
+
+    def label(self):
+        return "PriorityDueling DDQN"
