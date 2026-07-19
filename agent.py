@@ -52,9 +52,9 @@ class AtariAgent:
     def get_action(self, obs):
         # For each state in the observation, use the online Q network to execute the epsilon-greedy policy
         return np.array([np.random.randint(self.action_count) 
-                         if np.random.rand() < self.epsilon 
-                         else torch.argmax(self.q_network()(s))
-                         for s in obs])
+                        if np.random.rand() < self.epsilon 
+                        else torch.argmax(self.q_network()(s))
+                        for s in obs])
 
     def update(self, obs, action, reward, terminated, next_obs):
         # Add observations to replay memory
@@ -68,12 +68,14 @@ class AtariAgent:
         if len(samples) == 0:
             return
 
-        # Backpropogate Mean Squared TD Error
+        self.optimizer.zero_grad()
+        # Backpropogate Average Mean Squared TD Error
         mse = 0
         for (s, a, r, s_prime) in samples:
-            target = r + (0 if s_prime == None else self.gamma * self.target_val(s_prime))
-            loss = target - self.q_network()(s)[0, a]
-            mse += loss * loss
+            target = torch.tensor(r, dtype=torch.float32) + (0.0 if s_prime == None else self.gamma * self.target_val(s_prime))
+            current = self.q_network()(s)[0, a]
+            loss = target.detach() - current
+            mse = mse + (loss * loss)
         mse = mse / len(samples)
         mse.backward()
 
@@ -116,7 +118,10 @@ class DQNAgent(AtariAgent):
 
     def target_val(self, s_prime):
         # Returns the target value used in the update step
-        return torch.argmax(self.target_network(s_prime))
+        s_prime.requires_grad_()
+        x = self.target_network(s_prime)
+        x = torch.max(x)
+        return x
 
     def label(self):
         return "DQN"

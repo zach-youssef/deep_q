@@ -28,7 +28,6 @@ class QConvolutionStack(nn.Module):
 class QNetwork(nn.Module):
     def __init__(self, action_count):
         super(QNetwork, self).__init__()
-
         self.conv = QConvolutionStack()
         self.fc1 = nn.Linear(self.conv.output_size() ,512)
         self.fc2 = nn.Linear(512, action_count)

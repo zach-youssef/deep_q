@@ -6,7 +6,7 @@ from math import ceil
 # 18 Million frames
 TRAINING_FRAMES = 1e4#1e6 #18e6
 SIMULTANEOUS_GAMES = 2 #4
-SIMULTANEOUS_AGENTS = 5
+SIMULTANEOUS_AGENTS = 1#5
 
 EPSILON = 0.1 # epsilon-greedy exploration constant
 GAMMA = 0.9 # discount factor
@@ -70,7 +70,7 @@ if __name__ == "__main__":
 
         # Save the training results
         for agent in agents:
-            torch.save(agent.q_network().state_dict(), f"{agent.label()}_{rom_name}.pth")
+            torch.save(agent.q_network().state_dict(), f"models/{agent.label()}_{rom_name}.pth")
 
         # Close the game
         envs.close()
