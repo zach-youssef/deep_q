@@ -1,7 +1,6 @@
 import gymnasium as gym
 import numpy as np
 import torch
-from copy import deepcopy
 from networks import *
 from collections import deque
 from random import sample
@@ -53,7 +52,7 @@ class AtariAgent:
         # For each state in the observation, use the online Q network to execute the epsilon-greedy policy
         return np.array([np.random.randint(self.action_count) 
                         if np.random.rand() < self.epsilon 
-                        else torch.argmax(self.q_network()(s))
+                        else torch.argmax(self.q_network()(s)[0])
                         for s in obs])
 
     def update(self, obs, action, reward, terminated, next_obs):
@@ -62,7 +61,7 @@ class AtariAgent:
             self.add_sample((s, a, r, None if term else s_prime))
 
         # Sample minibatch of experiences
-        samples = self.sample_replay()
+        samples = self.sample_replay(minibatch_size=32)
 
         # If we have insufficient samples, wait to update until we do
         if len(samples) == 0:
@@ -77,6 +76,7 @@ class AtariAgent:
             loss = target.detach() - current
             mse = mse + (loss * loss)
         mse = mse / len(samples)
+        print(f"MSE: {mse}")
         mse.backward()
 
         # Perform RMSProp update
@@ -97,7 +97,8 @@ class DQNAgent(AtariAgent):
         super(DQNAgent, self).__init__(action_count, epsilon=epsilon, gamma=gamma, target_update_freq=target_update_freq)
 
         self.action_network = QNetwork(action_count)
-        self.target_network = deepcopy(self.action_network)
+        self.target_network = QNetwork(action_count)
+        self.sync_target()
         self.init_optim()
 
         self.replay = ExperienceReplay()
@@ -106,7 +107,9 @@ class DQNAgent(AtariAgent):
         return self.action_network
 
     def sync_target(self):
-        self.target_network = deepcopy(self.action_network)
+        self.target_network.load_state_dict(self.action_network.state_dict())
+        for param in self.target_network.parameters():
+            param.requires_grad = False
 
     def add_sample(self, sample):
         # Adds the given sample to replay memory
@@ -140,7 +143,8 @@ class DuelingAgent(DDQNAgent):
         super(DDQNAgent, self).__init__(action_count, epsilon=epsilon, gamma=gamma, target_update_freq=target_update_freq)
 
         self.action_network = QDuelingNetwork(action_count)
-        self.target_network = deepcopy(self.action_network)
+        self.target_network = QDuelingNetwork(action_count)
+        self.sync_target()
         self.init_optim()
 
     def label(self):

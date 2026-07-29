@@ -4,9 +4,9 @@ from math import ceil
 
 # TODO double check papers
 # 18 Million frames
-TRAINING_FRAMES = 1e4#1e6 #18e6
-SIMULTANEOUS_GAMES = 2 #4
-SIMULTANEOUS_AGENTS = 1#5
+TRAINING_FRAMES = 1e4 #18e6
+SIMULTANEOUS_GAMES = 1
+SIMULTANEOUS_AGENTS = 3#5
 
 EPSILON = 0.1 # epsilon-greedy exploration constant
 GAMMA = 0.9 # discount factor
@@ -26,7 +26,7 @@ if __name__ == "__main__":
     game_list = load_env_names()
     assert(len(game_list) == 57)
 
-    for rom_name in game_list:
+    for rom_name in ["breakout"]:#game_list:
         # Load game into emulator, creating parallel environments for each agent
         envs = load_envs(rom_name, count=(SIMULTANEOUS_GAMES * SIMULTANEOUS_AGENTS))
 
@@ -49,6 +49,7 @@ if __name__ == "__main__":
             for i, agent in enumerate(agents):
                 env_idx = i * SIMULTANEOUS_GAMES
                 actions = np.concat((actions, agent.get_action(s[env_idx:env_idx + SIMULTANEOUS_GAMES])))
+                #print(f"Actions: {actions}")
 
             # Update the environments
             next_obs, rewards, terminations, truncations, info = envs.step(actions)
@@ -74,4 +75,3 @@ if __name__ == "__main__":
 
         # Close the game
         envs.close()
-        break # TODO Only run 1 game for now

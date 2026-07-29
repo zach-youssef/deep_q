@@ -9,7 +9,6 @@ def load_envs(rom_name, count = 1):
     return AtariVectorEnv (
         game = rom_name,
         num_envs = count,
-
         # These are configured to match the literature and affect preprocesing
         frameskip = 4, # Number of frames an action is repeated before observing again
         grayscale = True,
