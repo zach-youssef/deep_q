@@ -55,6 +55,12 @@ class AtariAgent:
                         else torch.argmax(self.q_network()(s)[0])
                         for s in obs])
 
+    def calc_loss(self, s, a, r, s_prime):
+        target = torch.tensor(r, dtype=torch.float32) + (0.0 if s_prime == None else self.gamma * self.target_val(s_prime))
+        current = self.q_network()(s)[0, a]
+        return target.detach() - current
+
+
     def update(self, obs, action, reward, terminated, next_obs):
         # Add observations to replay memory
         for s, a, r, s_prime, term in zip(obs, action, reward, next_obs, terminated):
@@ -71,12 +77,10 @@ class AtariAgent:
         # Backpropogate Average Mean Squared TD Error
         mse = 0
         for (s, a, r, s_prime) in samples:
-            target = torch.tensor(r, dtype=torch.float32) + (0.0 if s_prime == None else self.gamma * self.target_val(s_prime))
-            current = self.q_network()(s)[0, a]
-            loss = target.detach() - current
+            loss = self.calc_loss(s, a, r, s_prime)
             mse = mse + (loss * loss)
         mse = mse / len(samples)
-        print(f"MSE: {mse}")
+        #print(f"MSE: {mse}")
         mse.backward()
 
         # Perform RMSProp update
@@ -155,7 +159,11 @@ class PriorityDDQNAgent(DDQNAgent):
     def __init__(self, action_count, epsilon = 0.1, gamma = 0.99, target_update_freq=1e3):
         super(DDQNAgent, self).__init__(action_count, epsilon=epsilon, gamma=gamma, target_update_freq=target_update_freq)
 
-        self.replay = PrioritizedReplay()
+        def calc_td(sample):
+            (s, a, r, s_prime) = sample
+            return self.calc_loss(s, a, r, s_prime)
+
+        self.replay = PrioritizedReplay(calc_td=calc_td)
 
     def label(self):
         return "Priority DDQN"
@@ -166,7 +174,11 @@ class PriorityDuelingAgent(DuelingAgent):
     def __init__(self, action_count, epsilon = 0.1, gamma = 0.99, target_update_freq=1e3):
         super(PriorityDuelingAgent, self).__init__(action_count, epsilon=epsilon, gamma=gamma, target_update_freq=target_update_freq)
 
-        self.replay = PrioritizedReplay()
+        def calc_td(sample):
+            (s, a, r, s_prime) = sample
+            return self.calc_loss(s, a, r, s_prime)
+
+        self.replay = PrioritizedReplay(calc_td=calc_td)
 
     def label(self):
         return "PriorityDueling DDQN"

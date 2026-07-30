@@ -4,7 +4,7 @@ from math import ceil
 
 # TODO double check papers
 # 18 Million frames
-TRAINING_FRAMES = 1e4 #18e6
+TRAINING_FRAMES = 2e6 #18e6
 SIMULTANEOUS_GAMES = 1
 SIMULTANEOUS_AGENTS = 3#5
 
@@ -40,7 +40,8 @@ if __name__ == "__main__":
         # Each step processes a frame from multiple games
         max_steps = ceil(TRAINING_FRAMES / SIMULTANEOUS_GAMES)
         for step in range(max_steps):
-            print(f"Running step {step}/{max_steps} for {rom_name}")
+            if step % 100 == 0:
+                print(f"Running step {step}/{max_steps} for {rom_name}")
             # Convert observations to tensor
             s = torch.tensor(obs, dtype=torch.float32)
 

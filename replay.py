@@ -1,16 +1,14 @@
 import torch
 from collections import deque
 from random import sample
+import numpy as np
 
-# TODO Improve!!!
+# Not the most optimal but it works
 def hash_tensor(x):
     return hash(tuple(x.reshape(-1).tolist()))
 
-class ExperienceReplay:
-    def __init__(self, maxlen=int(1e6)):
-        # TODO have this passed from a config
-        # TODO - verify perf
-        self.experiences = deque(maxlen=int(1e6))
+class TensorStorage:
+    def __init__(self):
         self.tensor_storage = {}
 
     def add_frames(self, s):
@@ -32,6 +30,13 @@ class ExperienceReplay:
         # Taks a list of frame hashes and returns the tensor containing those frames
         return torch.stack([self.tensor_storage[hash] for hash in hashes])
 
+class ExperienceReplay:
+    def __init__(self, maxlen=int(1e6)):
+        # TODO have this passed from a config
+        # TODO - verify perf
+        self.experiences = deque(maxlen=int(1e6))
+        self.tensor_storage = TensorStorage()
+
     def add_sample(self, sample):
         # Takes a sample in the shape (state, action, reward, next_state)
         # Where state/next are tensors consisting of multiple frames
@@ -39,8 +44,8 @@ class ExperienceReplay:
         # experiences collection
         # (s_prime may be 'None' for terminal transitions)
         (s, a, r, s_prime) = sample
-        s_hash = self.add_frames(s)
-        s_prime_hash = self.add_frames(s_prime)
+        s_hash = self.tensor_storage.add_frames(s)
+        s_prime_hash = self.tensor_storage.add_frames(s_prime)
         self.experiences.append((s_hash, a, r, s_prime_hash))
 
     def sample_replay(self, minibatch_size=32):
@@ -48,21 +53,47 @@ class ExperienceReplay:
         if minibatch_size > len(self.experiences):
             return []
 
-        return [(self.retrieve_frames(s_hash), a, r, self.retrieve_frames(s_prime_hash)) 
+        return [(self.tensor_storage.retrieve_frames(s_hash), a, r, self.tensor_storage.retrieve_frames(s_prime_hash)) 
                 for (s_hash, a, r, s_prime_hash) 
                 in sample(self.experiences, minibatch_size)]
 
 # Prioritized replay from Schaul et al
 # TODO: Implement
 class PrioritizedReplay:
-    def __init__(self):
-        # TODO
-        pass
+    def __init__(self, calc_td, maxlen=1e6):
+        self.tensor_storage = TensorStorage()
+        self.experiences = []
+        self.td_magnitude = []
+        self.maxlen = maxlen
+        self.calc_td = calc_td
 
     def add_sample(self, sample):
-        # TODO
-        pass
+        if len(self.experiences) >= self.maxlen:
+            self.experiences.pop(0)
+            self.td_magnitude.pop(0)
+
+        (s, a, r, s_prime) = sample
+        s_hash = self.tensor_storage.add_frames(s)
+        s_prime_hash = self.tensor_storage.add_frames(s_prime)
+        self.experiences.append((s_hash, a, r, s_prime_hash))
+        self.td_magnitude.append(abs(self.calc_td(sample)))
 
     def sample_replay(self, minibatch_size=32):
-        # TODO
-        return []
+        if len(self.experiences) < minibatch_size:
+            return []
+
+        # Select indices to sample
+        sample_indices = np.random.choice(len(self.experiences), minibatch_size, replace=False, p=self.td_magnitude)
+
+        samples = []
+        for idx in sample_indices:
+            # Retrieve sample
+            (s_hash, a, r, s_prime_hash) = self.experiences[idx]
+            sample = (self.tensor_storage.retrieve_frames(s_hash), a, r, self.tensor_storage.retrieve_frames(s_prime_hash))
+            # Update priority for future sampling
+            self.td_magnitude[idx] = abs(self.calc_td(sample))
+            # Add sample to list
+            samples.append(sample)
+        return samples
+ 
+            
