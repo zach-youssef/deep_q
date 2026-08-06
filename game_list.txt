@@ -14,7 +14,7 @@ breakout
 centipede
 chopper_command
 crazy_climber
-deender
+defender
 demon_attack
 double_dunk
 enduro

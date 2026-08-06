@@ -9,6 +9,7 @@ from replay import *
 # Base/abstract agent for playing atari games using various
 # deep q based reinforcement learning techniques
 # This assumes use of gym vector environments
+# TODO: Double check paper method for original tuning
 class AtariAgent:
     def __init__(self, action_count, epsilon = 0.1, gamma = 0.99, target_update_freq=1e3):
         self.action_count = action_count
@@ -43,10 +44,10 @@ class AtariAgent:
         # Returns the target value used in the update step
         pass
 
-    def init_optim(self):
+    def init_optim(self, lr=0.0025):
         # To be called by base class after constructing its network
         # TODO double check hyperparams
-        self.optimizer = torch.optim.RMSprop(self.q_network().parameters(), lr=0.0025, momentum=0.95)
+        self.optimizer = torch.optim.RMSprop(self.q_network().parameters(), lr=lr, momentum=0.95)
 
     def get_action(self, obs):
         # For each state in the observation, use the online Q network to execute the epsilon-greedy policy
@@ -125,7 +126,7 @@ class DQNAgent(AtariAgent):
 
     def target_val(self, s_prime):
         # Returns the target value used in the update step
-        s_prime.requires_grad_()
+        #s_prime.requires_grad_()
         x = self.target_network(s_prime)
         x = torch.max(x)
         return x
@@ -149,7 +150,7 @@ class DuelingAgent(DDQNAgent):
         self.action_network = QDuelingNetwork(action_count)
         self.target_network = QDuelingNetwork(action_count)
         self.sync_target()
-        self.init_optim()
+        self.init_optim(lr=0.00025)
 
     def label(self):
         return "Dueling DDQN"

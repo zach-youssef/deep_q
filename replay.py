@@ -58,7 +58,8 @@ class ExperienceReplay:
                 in sample(self.experiences, minibatch_size)]
 
 # Prioritized replay from Schaul et al
-# TODO: Implement
+# Currently just a simplified system that prioritizes high TD error magntidue, with no
+# bias correction in the probabilities
 class PrioritizedReplay:
     def __init__(self, calc_td, maxlen=1e6):
         self.tensor_storage = TensorStorage()
@@ -76,14 +77,24 @@ class PrioritizedReplay:
         s_hash = self.tensor_storage.add_frames(s)
         s_prime_hash = self.tensor_storage.add_frames(s_prime)
         self.experiences.append((s_hash, a, r, s_prime_hash))
-        self.td_magnitude.append(abs(self.calc_td(sample)))
+        self.td_magnitude.append(abs(self.calc_td(sample).detach()))
+
+    def get_sample_probabilities(self):
+        # Performs softmax on td_magnitude priorities to produce probabilities
+        e_x = np.exp(torch.tensor(self.td_magnitude) - np.max(self.td_magnitude))
+        pr = e_x / sum(e_x)
+        # I was getting 0 due to states with vastly different TD errors causing float problems,
+        # so I softmax twice to ensure there are no zeros in the set of probabilities
+        e_x = np.exp(pr)
+        return e_x / sum(e_x)
+
 
     def sample_replay(self, minibatch_size=32):
         if len(self.experiences) < minibatch_size:
             return []
 
         # Select indices to sample
-        sample_indices = np.random.choice(len(self.experiences), minibatch_size, replace=False, p=self.td_magnitude)
+        sample_indices = np.random.choice(len(self.experiences), minibatch_size, replace=False, p=self.get_sample_probabilities().numpy())
 
         samples = []
         for idx in sample_indices:
@@ -91,7 +102,7 @@ class PrioritizedReplay:
             (s_hash, a, r, s_prime_hash) = self.experiences[idx]
             sample = (self.tensor_storage.retrieve_frames(s_hash), a, r, self.tensor_storage.retrieve_frames(s_prime_hash))
             # Update priority for future sampling
-            self.td_magnitude[idx] = abs(self.calc_td(sample))
+            self.td_magnitude[idx] = abs(self.calc_td(sample).detach())
             # Add sample to list
             samples.append(sample)
         return samples

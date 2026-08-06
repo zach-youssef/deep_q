@@ -4,9 +4,9 @@ from math import ceil
 
 # TODO double check papers
 # 18 Million frames
-TRAINING_FRAMES = 2e6 #18e6
+TRAINING_FRAMES = 1e5#2e6 #18e6
 SIMULTANEOUS_GAMES = 1
-SIMULTANEOUS_AGENTS = 3#5
+SIMULTANEOUS_AGENTS = 5
 
 EPSILON = 0.1 # epsilon-greedy exploration constant
 GAMMA = 0.9 # discount factor
@@ -26,7 +26,7 @@ if __name__ == "__main__":
     game_list = load_env_names()
     assert(len(game_list) == 57)
 
-    for rom_name in ["breakout"]:#game_list:
+    for rom_name in ["zaxxon"]:#game_list:
         # Load game into emulator, creating parallel environments for each agent
         envs = load_envs(rom_name, count=(SIMULTANEOUS_GAMES * SIMULTANEOUS_AGENTS))
 
@@ -40,7 +40,7 @@ if __name__ == "__main__":
         # Each step processes a frame from multiple games
         max_steps = ceil(TRAINING_FRAMES / SIMULTANEOUS_GAMES)
         for step in range(max_steps):
-            if step % 100 == 0:
+            if step % 10 == 0:
                 print(f"Running step {step}/{max_steps} for {rom_name}")
             # Convert observations to tensor
             s = torch.tensor(obs, dtype=torch.float32)
@@ -66,13 +66,17 @@ if __name__ == "__main__":
                              rewards[env_idx:env_idx + SIMULTANEOUS_GAMES], 
                              terminations[env_idx:env_idx + SIMULTANEOUS_GAMES], 
                              s_prime[env_idx:env_idx + SIMULTANEOUS_GAMES])
+                # maybe save intermediate weights
+                if step and step % 1000 == 0:
+                    torch.save(agent.q_network().state_dict(), f"models/{agent.label()}_{rom_name}_{step}.pth")
+
 
             # Repeat
             obs = next_obs
 
         # Save the training results
         for agent in agents:
-            torch.save(agent.q_network().state_dict(), f"models/{agent.label()}_{rom_name}.pth")
+            torch.save(agent.q_network().state_dict(), f"models/{agent.label()}_{rom_name}_final.pth")
 
         # Close the game
         envs.close()
