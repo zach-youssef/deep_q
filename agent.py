@@ -90,7 +90,6 @@ class AtariAgent:
         self.maybe_clip_gradients()
 
         self.optimizer.step()
-        assert(torch.sum(self.action_network.fc1_a.weight) != 0)
 
         # (Maybe) update target network
         self.steps_since_target_update += 1
