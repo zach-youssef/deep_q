@@ -6,6 +6,8 @@ from collections import deque
 from random import sample
 from replay import *
 
+DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
 # Base/abstract agent for playing atari games using various
 # deep q based reinforcement learning techniques
 # This assumes use of gym vector environments
@@ -53,11 +55,11 @@ class AtariAgent:
         # For each state in the observation, use the online Q network to execute the epsilon-greedy policy
         return np.array([np.random.randint(self.action_count) 
                         if np.random.rand() < self.epsilon 
-                        else torch.argmax(self.q_network()(s)[0])
+                        else torch.argmax(self.q_network()(s)[0]).cpu()
                         for s in obs])
 
     def calc_loss(self, s, a, r, s_prime):
-        target = torch.tensor(r, dtype=torch.float32) + (0.0 if s_prime == None else self.gamma * self.target_val(s_prime))
+        target = torch.tensor(r, dtype=torch.float32, device=DEVICE) + (0.0 if s_prime == None else self.gamma * self.target_val(s_prime))
         current = self.q_network()(s)[0, a]
         return target.detach() - current
 
@@ -74,18 +76,21 @@ class AtariAgent:
         if len(samples) == 0:
             return
 
-        self.optimizer.zero_grad()
         # Backpropogate Average Mean Squared TD Error
         mse = 0
         for (s, a, r, s_prime) in samples:
             loss = self.calc_loss(s, a, r, s_prime)
             mse = mse + (loss * loss)
-        mse = mse / len(samples)
-        #print(f"MSE: {mse}")
+        mse = mse #/ len(samples)
+        print(f"MSE: {mse}")
+
+        self.optimizer.zero_grad()
         mse.backward()
 
-        # Perform RMSProp update
+        self.maybe_clip_gradients()
+
         self.optimizer.step()
+        assert(torch.sum(self.action_network.fc1_a.weight) != 0)
 
         # (Maybe) update target network
         self.steps_since_target_update += 1
@@ -96,13 +101,18 @@ class AtariAgent:
     def label(self):
         return ""
 
+    def maybe_clip_gradients(self):
+        # If the agent requires it, it can implement this function to apply
+        # gradient clipping
+        pass
+
 # Agent following original Deep-Q implementation
 class DQNAgent(AtariAgent):
     def __init__(self, action_count, epsilon = 0.1, gamma = 0.99, target_update_freq=1e3):
         super(DQNAgent, self).__init__(action_count, epsilon=epsilon, gamma=gamma, target_update_freq=target_update_freq)
 
-        self.action_network = QNetwork(action_count)
-        self.target_network = QNetwork(action_count)
+        self.action_network = QNetwork(action_count).to(DEVICE)
+        self.target_network = QNetwork(action_count).to(DEVICE)
         self.sync_target()
         self.init_optim()
 
@@ -147,13 +157,17 @@ class DuelingAgent(DDQNAgent):
     def __init__(self, action_count, epsilon = 0.1, gamma = 0.99, target_update_freq=1e3):
         super(DDQNAgent, self).__init__(action_count, epsilon=epsilon, gamma=gamma, target_update_freq=target_update_freq)
 
-        self.action_network = QDuelingNetwork(action_count)
-        self.target_network = QDuelingNetwork(action_count)
+        self.action_network = QDuelingNetwork(action_count).to(DEVICE)
+        self.target_network = QDuelingNetwork(action_count).to(DEVICE)
         self.sync_target()
         self.init_optim(lr=0.00025)
 
     def label(self):
         return "Dueling DDQN"
+
+    def maybe_clip_gradients(self):
+        # As per paper, clip gradients to improve stability
+        torch.nn.utils.clip_grad_norm_(self.action_network.parameters(), max_norm=10)
 
 # Agent that uses prioritized replay with DDQN
 class PriorityDDQNAgent(DDQNAgent):

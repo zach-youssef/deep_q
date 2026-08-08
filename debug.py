@@ -3,15 +3,16 @@ from networks import *
 from copy import deepcopy
 from replay import *
 import numpy as np
+from agent import DEVICE
 
 env = load_envs('breakout', 1)
 action_count = env.action_space[0].n
 
 obs, _ = env.reset();
 
-net = QNetwork(action_count)
+net = QNetwork(action_count).to(DEVICE)
 
-s = torch.tensor(obs[0], dtype=torch.float)
+s = torch.tensor(obs[0], dtype=torch.float, device=DEVICE)
 
 q_vals = net(s)
 
@@ -23,7 +24,7 @@ print(f"Selected action: {action}")
 
 obs, rewards, terminations, truncations, info = env.step(np.array([action]))
 
-s_prime = torch.tensor(obs[0], dtype=torch.float)
+s_prime = torch.tensor(obs[0], dtype=torch.float, device=DEVICE)
 
 replay = ExperienceReplay()
 

@@ -77,7 +77,7 @@ class PrioritizedReplay:
         s_hash = self.tensor_storage.add_frames(s)
         s_prime_hash = self.tensor_storage.add_frames(s_prime)
         self.experiences.append((s_hash, a, r, s_prime_hash))
-        self.td_magnitude.append(abs(self.calc_td(sample).detach()))
+        self.td_magnitude.append(abs(self.calc_td(sample).detach().cpu()))
 
     def get_sample_probabilities(self):
         # Performs softmax on td_magnitude priorities to produce probabilities
@@ -102,7 +102,7 @@ class PrioritizedReplay:
             (s_hash, a, r, s_prime_hash) = self.experiences[idx]
             sample = (self.tensor_storage.retrieve_frames(s_hash), a, r, self.tensor_storage.retrieve_frames(s_prime_hash))
             # Update priority for future sampling
-            self.td_magnitude[idx] = abs(self.calc_td(sample).detach())
+            self.td_magnitude[idx] = abs(self.calc_td(sample).detach().cpu())
             # Add sample to list
             samples.append(sample)
         return samples

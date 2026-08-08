@@ -1,5 +1,6 @@
 import torch
 import torch.nn as nn
+from math import sqrt
 
 def rectify(x):
     x = torch.clamp(x, min=0, max=None)
@@ -56,6 +57,14 @@ class QDuelingNetwork(nn.Module):
         self.fc2_a = nn.Linear(512, action_count)
         self.fc1_v = nn.Linear(self.conv.output_size() ,512)
         self.fc2_v = nn.Linear(512, 1)
+
+        # Since the convolution stack receives gradients from both MLP branches,
+        # scale those gradients to improve stability
+        scale_grad = lambda grad: grad * (1.0 / sqrt(2))
+        for p in self.fc1_a.parameters():
+            p.register_hook(scale_grad)
+        for p in self.fc1_v.parameters():
+            p.register_hook(scale_grad)
 
     def forward(self, x):
         # Apply convolution stack

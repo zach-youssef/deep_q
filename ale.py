@@ -33,7 +33,7 @@ def load_envs(rom_name, count = 1):
         batch_size = 0, # 0 => default / num_envs
         autoreset_mode = gym.vector.AutoresetMode.NEXT_STEP, # The observation one step after termination will be the start of the next game
         num_threads = 0, # 0 => auto
-        thread_affinity_offset = -1 # -1 disables afinity
+        thread_affinity_offset = 0 # -1 disables afinity
     )
 
 def load_env_names(list_file="./game_list.txt"):
