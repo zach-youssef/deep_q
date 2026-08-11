@@ -1,6 +1,9 @@
 import torch
 import torch.nn as nn
 from math import sqrt
+from GaborNet import GaborConv2d
+
+FORCE_GABOR=True
 
 def rectify(x):
     x = torch.clamp(x, min=0, max=None)
@@ -25,11 +28,18 @@ class QConvolutionStack(nn.Module):
         x = rectify(self.conv3(x))
         return x
 
+# Replace the first convolution layer with a fixed gabor filter bank
+# https://arxiv.org/pdf/1904.13204
+class GaborConvolutionStack(QConvolutionStack):
+    def __init__(self):
+        super(GaborConvolutionStack, self).__init__()
+        self.gabor = GaborConv2d(4, 32, 8, stride=4)
+
 # Represents the baseline / single stream Q function neural network
 class QNetwork(nn.Module):
     def __init__(self, action_count):
         super(QNetwork, self).__init__()
-        self.conv = QConvolutionStack()
+        self.conv = GaborConvolutionStack() if FORCE_GABOR else QConvolutionStack()
         self.fc1 = nn.Linear(self.conv.output_size() ,512)
         self.fc2 = nn.Linear(512, action_count)
 
@@ -52,7 +62,7 @@ class QDuelingNetwork(nn.Module):
         super(QDuelingNetwork, self).__init__()
         self.a_recip = 1.0 / action_count
         
-        self.conv = QConvolutionStack()
+        self.conv = GaborConvolutionStack() if FORCE_GABOR else QConvolutionStack()
         self.fc1_a = nn.Linear(self.conv.output_size() ,512)
         self.fc2_a = nn.Linear(512, action_count)
         self.fc1_v = nn.Linear(self.conv.output_size() ,512)
@@ -72,6 +82,7 @@ class QDuelingNetwork(nn.Module):
 
         # Flatten data
         x = x.view(-1, self.conv.output_size())
+
 
         # Apply advantage branch of network
         a = rectify(self.fc1_a(x))

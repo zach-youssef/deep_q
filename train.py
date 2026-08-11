@@ -2,6 +2,7 @@ from ale import load_env_names, load_envs
 from agent import *
 from math import ceil
 import sys
+import random
 
 # 18 Million frames
 TRAINING_FRAMES = 18e6
@@ -27,7 +28,10 @@ if __name__ == "__main__":
     game_list = load_env_names()
     assert(len(game_list) == 57)
 
-    for rom_name in game_list if len(sys.argv) == 0 else sys.argv[2:]:
+    seed = int(sys.argv[2])
+    random.seed(seed)
+
+    for rom_name in game_list if len(sys.argv) == 0 else sys.argv[3:]:
         # Load game into emulator, creating parallel environments for each agent
         envs = load_envs(rom_name, count=(SIMULTANEOUS_GAMES * SIMULTANEOUS_AGENTS))
 
@@ -68,7 +72,7 @@ if __name__ == "__main__":
                              s_prime[env_idx:env_idx + SIMULTANEOUS_GAMES])
                 # maybe save intermediate weights
                 if step and step % SAVE_FREQ == 0:
-                    torch.save(agent.q_network().state_dict(), f"models/{agent.label()}_{rom_name}_{step}.pth")
+                    torch.save(agent.q_network().state_dict(), f"models/{agent.label()}_{rom_name}_{step}_seed{seed}.pth")
 
 
             # Repeat
@@ -76,7 +80,7 @@ if __name__ == "__main__":
 
         # Save the training results
         for agent in agents:
-            torch.save(agent.q_network().state_dict(), f"models/{agent.label()}_{rom_name}_{max_steps}.pth")
+            torch.save(agent.q_network().state_dict(), f"models/{agent.label()}_{rom_name}_{max_steps}_seed{seed}.pth")
 
         # Close the game
         envs.close()

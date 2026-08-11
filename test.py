@@ -13,7 +13,7 @@ import json
 MAX_FRAMES = 108000
 
 SAVE_FREQ = int(1e3) # Number of training frames between model caches
-TRAINING_FRAMES = 89000#int(18e6) # Total number of training frames
+TRAINING_FRAMES = int(2e5) # Max total number of training frames
 
 TEST_GAMES = 5 # How many games should be played to compute average score
 
@@ -58,11 +58,11 @@ if __name__ == "__main__":
                     PriorityDDQNAgent(action_count, epsilon=0),
                     PriorityDuelingAgent(action_count, epsilon=0)]:
             scores[agent.label()] = []
-            try:
-                for episode in episodes:
+            for episode in episodes:
+                try:
                     scores[agent.label()].append(find_avg_score(agent, rom_name, episode))
-            except:
-                continue
+                except:
+                    continue
 
         # Save results as JSON
         with open(f"results/{rom_name}.json", 'w') as f:
