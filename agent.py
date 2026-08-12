@@ -11,7 +11,11 @@ DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 # Base/abstract agent for playing atari games using various
 # deep q based reinforcement learning techniques
 # This assumes use of gym vector environments
-# TODO: Double check paper method for original tuning
+# The dueling architecture uses the hperparameters from the DDQN paper,
+# which uses the hyperparameters from the original DQN paper.
+# From the DQN paper suplements:
+# "The values of all the hyperparameters were selected by performing an informal search on the games Pong, 
+# Breakout, Seaquest, Space Invaders and Beam Rider"
 class AtariAgent:
     def __init__(self, action_count, epsilon = 0.1, gamma = 0.99, target_update_freq=1e3):
         self.action_count = action_count
@@ -81,7 +85,7 @@ class AtariAgent:
         for (s, a, r, s_prime) in samples:
             loss = self.calc_loss(s, a, r, s_prime)
             mse = mse + (loss * loss)
-        mse = mse #/ len(samples)
+        mse = mse
         print(f"MSE: {mse}")
 
         self.optimizer.zero_grad()

@@ -3,7 +3,7 @@ import torch.nn as nn
 from math import sqrt
 from GaborNet import GaborConv2d
 
-FORCE_GABOR=True
+FORCE_GABOR=False
 
 def rectify(x):
     x = torch.clamp(x, min=0, max=None)
@@ -13,9 +13,16 @@ def rectify(x):
 class QConvolutionStack(nn.Module):
     def __init__(self):
         super(QConvolutionStack, self).__init__()
-        # TODO: "4" here comes from hyperparam, link to a common config
+        # 4 Input channels (4 greyscale images of last 4 frames)
+        # 32 8x8 filters, stride 4
         self.conv1 = nn.Conv2d(4, 32, 8, 4)
+
+        # 32 input channels from previous layer,
+        # 64 4x4 filters, stride 2
         self.conv2 = nn.Conv2d(32, 64, 4, 2)
+
+        # 64 input channels from previous layer,
+        # 64 3x3 filters, stride 1
         self.conv3 = nn.Conv2d(64, 64, 3, 1)
 
     # Returns the number of values in the network output
@@ -28,7 +35,9 @@ class QConvolutionStack(nn.Module):
         x = rectify(self.conv3(x))
         return x
 
-# Replace the first convolution layer with a fixed gabor filter bank
+# Replace the first convolution layer with a gabor filter layer
+# that learns gabor function parameters instead of the convolution
+# weights themselves
 # https://arxiv.org/pdf/1904.13204
 class GaborConvolutionStack(QConvolutionStack):
     def __init__(self):
@@ -63,8 +72,12 @@ class QDuelingNetwork(nn.Module):
         self.a_recip = 1.0 / action_count
         
         self.conv = GaborConvolutionStack() if FORCE_GABOR else QConvolutionStack()
+
+        # Advantage path of network
         self.fc1_a = nn.Linear(self.conv.output_size() ,512)
         self.fc2_a = nn.Linear(512, action_count)
+
+        # Value path of network
         self.fc1_v = nn.Linear(self.conv.output_size() ,512)
         self.fc2_v = nn.Linear(512, 1)
 
@@ -82,7 +95,6 @@ class QDuelingNetwork(nn.Module):
 
         # Flatten data
         x = x.view(-1, self.conv.output_size())
-
 
         # Apply advantage branch of network
         a = rectify(self.fc1_a(x))

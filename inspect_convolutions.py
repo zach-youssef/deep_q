@@ -41,7 +41,7 @@ if __name__ == '__main__':
              DuelingAgent(action_count, epsilon=0), 
              PriorityDDQNAgent(action_count, epsilon=0),
                PriorityDuelingAgent(action_count, epsilon=0)][int(sys.argv[2])]
-    weight_path = f'gabor/{agent.label()}_{rom_name}_{sys.argv[3]}.pth'
+    weight_path = f'models/{agent.label()}_{rom_name}_{sys.argv[3]}.pth'
     agent.q_network().load_state_dict(torch.load(weight_path))
     obs, _ = env.reset()
     for _ in range(4):
