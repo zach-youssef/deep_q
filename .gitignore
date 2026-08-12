@@ -3,3 +3,4 @@ models/
 gabor/
 seeded/
 .DS_store
+*.zip
